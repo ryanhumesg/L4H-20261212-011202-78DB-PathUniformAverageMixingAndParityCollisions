@@ -1,4 +1,6 @@
-import Mathlib.Tactic
+import Mathlib.Data.Real.Basic
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
 
 /-!
 Inequalities (9), (10) and (11) of A60.tex. They are proved on the entire

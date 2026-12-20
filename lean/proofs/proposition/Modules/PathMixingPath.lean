@@ -41,7 +41,10 @@ import Mathlib.Combinatorics.SimpleGraph.Hasse
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Complex
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.LinearAlgebra.Matrix.Hadamard
-import Mathlib.Tactic
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
 
 /-! The path projector identities of Viren, arXiv:2612.12347v1, Lemma 2.4. -/
 

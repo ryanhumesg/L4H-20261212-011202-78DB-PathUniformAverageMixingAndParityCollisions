@@ -1,6 +1,8 @@
+import Mathlib.Algebra.BigOperators.Field
 import Mathlib.RingTheory.Polynomial.Cyclotomic.Roots
 import Mathlib.RingTheory.RootsOfUnity.Complex
-import Mathlib.Tactic
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-! Prime slicing over an arbitrary coprime cyclotomic grid.
 The proof uses the Chinese remainder theorem and finite Fourier inversion. -/
