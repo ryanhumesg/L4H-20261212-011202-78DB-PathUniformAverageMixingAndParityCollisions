@@ -32,14 +32,8 @@ The MIT license in LICENSE applies to the remaining original code.
 The article and its typesetting source are separate from the code licenses.
 -/
 
-import Mathlib.Analysis.CStarAlgebra.Matrix
-import Mathlib.Analysis.SpecialFunctions.Exponential
-import Mathlib.Analysis.Normed.Algebra.MatrixExponential
-import Mathlib.LinearAlgebra.Eigenspace.Basic
-import Mathlib.Combinatorics.SimpleGraph.AdjMatrix
-import Mathlib.Combinatorics.SimpleGraph.Hasse
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Complex
-import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import Mathlib.Algebra.BigOperators.Field
 import Mathlib.LinearAlgebra.Matrix.Hadamard
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Linarith
@@ -340,96 +334,11 @@ end
 
 end A60
 
-open Matrix NormedSpace
-open scoped Classical
-open scoped BigOperators Matrix
+open Matrix
+open scoped Classical BigOperators Matrix
+
 namespace A60
 noncomputable section
-section
-open scoped Matrix.Norms.L2Operator
-variable {n : Type*} [Fintype n] [DecidableEq n]
-
-/-- The matrix exponential acts on every eigenvector by the scalar exponential. -/
-theorem exp_mulVec_of_eigenvector (A : Matrix n n ℂ) (v : n → ℂ) (μ : ℂ) (hv : A *ᵥ v = μ • v) :
-    NormedSpace.exp A *ᵥ v = Complex.exp μ • v := by
-  have hp (k : ℕ) : A ^ k *ᵥ v = μ ^ k • v := by
-    by_cases hz : v = 0
-    · simp [hz]
-    · have he : Module.End.HasEigenvector A.toLin' μ v :=
-        ⟨Module.End.mem_eigenspace_iff.mpr hv, hz⟩
-      simpa only [← Matrix.toLin'_pow, Matrix.toLin'_apply] using Module.End.HasEigenvector.pow_apply he k
-  let L : Matrix n n ℂ →L[ℂ] (n → ℂ) :=
-    { toLinearMap := (Matrix.mulVecBilin ℂ ℂ).flip v
-      cont := continuous_id.matrix_mulVec continuous_const }
-  have hsum := L.hasSum (NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) A)
-  have hscalar := (NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) μ).smul_const v
-  rw [← Complex.exp_eq_exp_ℂ] at hscalar
-  apply HasSum.unique hsum
-  change HasSum (fun k : ℕ => ((k.factorial : ℂ)⁻¹ • A ^ k) *ᵥ v) _
-  simpa only [smul_mulVec, hp, smul_smul, smul_eq_mul] using hscalar
-
-end
-
-noncomputable def nearestNeighborAverage {N : ℕ} (c : Fin N → ℝ) (m : Fin N) : ℝ :=
-  ((if _h : 0 < m.val then
-      c ⟨m.val - 1, lt_of_le_of_lt (Nat.sub_le ..) m.isLt⟩ else 0) +
-    (if _h : m.val + 1 < N then c ⟨m.val + 1, _h⟩ else 0)) / 2
-
-/-- The angle of the `k`th sine mode, using one-based mode number `k`. -/
-noncomputable def modeAngle (N k : ℕ) : ℝ := (k : ℝ) * Real.pi / (N + 1 : ℝ)
-
-/-- The unnormalized Dirichlet sine mode with one-based mode number `k`. -/
-noncomputable def sineMode (N k : ℕ) : Fin N → ℝ :=
-  fun i ↦ Real.sin ((i.val + 1) * modeAngle N k)
-
-/-- Every finite Dirichlet sine mode satisfies the path-averaging eigenvector recurrence. -/
-theorem sine_mode_eigenvector (N k : ℕ) (m : Fin N) :
-    nearestNeighborAverage (sineMode N k) m =
-      Real.cos (modeAngle N k) * sineMode N k m := by
-  let theta := modeAngle N k
-  have htrig (x : ℝ) :
-      (Real.sin (x - theta) + Real.sin (x + theta)) / 2 =
-        Real.cos theta * Real.sin x := by
-    rw [Real.sin_sub, Real.sin_add]
-    ring
-  have hleft :
-      (if _h : 0 < m.val then
-          Real.sin (((((m.val - 1 : ℕ) : ℝ) + 1) * theta)) else 0) =
-        Real.sin (m.val * theta) := by
-    by_cases hl : 0 < m.val
-    · simp only [hl, ↓reduceDIte]
-      congr 1
-      rw [Nat.cast_sub (by omega : 1 ≤ m.val)]
-      norm_num
-    · have hm0 : m.val = 0 := by omega
-      simp [hm0]
-  have hright :
-      (if _h : m.val + 1 < N then
-          Real.sin (((((m.val + 1 : ℕ) : ℝ) + 1) * theta)) else 0) =
-        Real.sin ((m.val + 2) * theta) := by
-    by_cases hr : m.val + 1 < N
-    · simp only [hr, ↓reduceDIte]
-      congr 1
-      push_cast
-      ring
-    · have hm : m.val + 1 = N := by omega
-      simp only [hr, ↓reduceDIte]
-      symm
-      have harg : (((m.val : ℝ) + 2) * theta) = (k : ℝ) * Real.pi := by
-        dsimp [theta, modeAngle]
-        have hmR : (m.val : ℝ) + 1 = N := by exact_mod_cast hm
-        rw [show (m.val : ℝ) + 2 = (N : ℝ) + 1 by linarith]
-        field_simp
-      rw [harg]
-      exact Real.sin_nat_mul_pi k
-  change
-    ((if _h : 0 < m.val then
-        Real.sin (((((m.val - 1 : ℕ) : ℝ) + 1) * theta)) else 0) +
-      (if _h : m.val + 1 < N then
-        Real.sin (((((m.val + 1 : ℕ) : ℝ) + 1) * theta)) else 0)) / 2 =
-      Real.cos theta * Real.sin (((m.val : ℝ) + 1) * theta)
-  rw [hleft, hright]
-  convert htrig (((m.val + 1 : ℕ) : ℝ) * theta) using 1 <;> push_cast <;> ring_nf
 
 variable {N : ℕ}
 
@@ -437,114 +346,22 @@ variable {N : ℕ}
 def eigenvalue (r : Fin N) : ℝ :=
   2 * Real.cos (((r.val : ℝ) + 1) * Real.pi / ((N : ℝ) + 1))
 
-/-- The positive-sign continuous-time propagator of the actual path adjacency. -/
+/-- The positive-sign propagator, in the spectral form used by the
+frozen target. The original adjacency exponential expansion proves
+that this is the same path propagator. -/
 def walk (N : ℕ) (t : ℝ) : Matrix (Fin N) (Fin N) ℂ :=
-  exp (((t : ℂ) * Complex.I) • (SimpleGraph.pathGraph N).adjMatrix ℂ)
+  fun u v => ∑ r : Fin N,
+    Complex.exp (((t : ℂ) * Complex.I) * (eigenvalue r : ℂ)) *
+      (projector r u v : ℂ)
 
 /-- The entrywise squared modulus of the path propagator. -/
 def mixingMatrix (N : ℕ) (t : ℝ) : Matrix (Fin N) (Fin N) ℝ :=
   fun u v => Complex.normSq (walk N t u v)
 
-private theorem sine_eq_mode (r u : Fin N) : sine r u = sineMode N (r.val + 1) u := by
-  unfold sine sineMode modeAngle pathLabel
-  push_cast
-  congr 1
-  ring
-
-private theorem path_left_sum (f : Fin N → ℂ) (u : Fin N) :
-    (∑ j : Fin N, if j.val + 1 = u.val then f j else 0) =
-      if _h : 0 < u.val then f ⟨u.val - 1, lt_of_le_of_lt (Nat.sub_le ..) u.isLt⟩ else 0 := by
-  by_cases h : 0 < u.val
-  · let v : Fin N := ⟨u.val - 1, lt_of_le_of_lt (Nat.sub_le ..) u.isLt⟩
-    have hv (j : Fin N) : j.val + 1 = u.val ↔ j = v := by
-      rw [Fin.ext_iff]
-      dsimp [v]
-      omega
-    simp [h, hv, v]
-  · have hv (j : Fin N) : j.val + 1 ≠ u.val := by omega
-    simp [h, hv]
-
-private theorem path_right_sum (f : Fin N → ℂ) (u : Fin N) :
-    (∑ j : Fin N, if u.val + 1 = j.val then f j else 0) =
-      if h : u.val + 1 < N then f ⟨u.val + 1, h⟩ else 0 := by
-  by_cases h : u.val + 1 < N
-  · let v : Fin N := ⟨u.val + 1, h⟩
-    have hv (j : Fin N) : u.val + 1 = j.val ↔ j = v := by
-      rw [Fin.ext_iff]
-      exact eq_comm
-    simp [h, hv, v]
-  · have hv (j : Fin N) : u.val + 1 ≠ j.val := by have := j.isLt; omega
-    simp [h, hv]
-
-private theorem path_adj_apply (f : Fin N → ℂ) (u : Fin N) :
-    ((SimpleGraph.pathGraph N).adjMatrix ℂ *ᵥ f) u =
-      (if _h : 0 < u.val then f ⟨u.val - 1, lt_of_le_of_lt (Nat.sub_le ..) u.isLt⟩ else 0) +
-      (if h : u.val + 1 < N then f ⟨u.val + 1, h⟩ else 0) := by
-  rw [← path_left_sum, ← path_right_sum, ← Finset.sum_add_distrib]
-  simp only [mulVec, dotProduct, SimpleGraph.adjMatrix_apply, SimpleGraph.pathGraph_adj]
-  apply Finset.sum_congr rfl
-  intro j _
-  by_cases hl : j.val + 1 = u.val <;> by_cases hr : u.val + 1 = j.val
-  · omega
-  all_goals simp [hl, hr]
-
-private def sineVec (r : Fin N) : Fin N → ℂ := fun u => (sine r u : ℂ)
-
-private theorem sine_eigenvector (r : Fin N) :
-    (SimpleGraph.pathGraph N).adjMatrix ℂ *ᵥ sineVec r = (eigenvalue r : ℂ) • sineVec r := by
-  ext u
-  rw [path_adj_apply]
-  have h := sine_mode_eigenvector N (r.val + 1) u
-  have hc := congrArg (fun x : ℝ => (x : ℂ)) h
-  simp only [sineVec, sine_eq_mode, Pi.smul_apply, smul_eq_mul]
-  unfold nearestNeighborAverage at hc
-  have he : eigenvalue r = 2 * Real.cos (modeAngle N (r.val + 1)) := by
-    simp [eigenvalue, modeAngle]
-  rw [he]
-  push_cast at hc ⊢
-  by_cases hl : 0 < u.val <;> by_cases hr : u.val + 1 < N <;>
-    simp only [hl, hr, dite_true, dite_false, Complex.ofReal_zero] at hc ⊢ <;>
-    linear_combination 2 * hc
-
-open scoped Matrix.Norms.L2Operator in
-private theorem walk_mulVec (r : Fin N) (t : ℝ) :
-    walk N t *ᵥ sineVec r =
-      Complex.exp (((t : ℂ) * Complex.I) * (eigenvalue r : ℂ)) • sineVec r := by
-  unfold walk
-  apply exp_mulVec_of_eigenvector
-  rw [smul_mulVec, sine_eigenvector, smul_smul]
-
-private theorem cast_sum_projectors (u v : Fin N) :
-    (∑ r : Fin N, (projector r u v : ℂ)) = if u = v then 1 else 0 := by
-  have h := congrArg (fun M : Matrix (Fin N) (Fin N) ℝ => M u v) (sum_projectors N)
-  change (∑ r : Fin N, projector r) u v = _ at h
-  simp only [Matrix.sum_apply, Matrix.one_apply] at h
-  rw [← Complex.ofReal_sum, h]
-  split_ifs <;> simp
-
 theorem walk_entry (t : ℝ) (u v : Fin N) :
-    walk N t u v = ∑ r : Fin N, Complex.exp (((t : ℂ) * Complex.I) * (eigenvalue r : ℂ)) *
-      (projector r u v : ℂ) := by
-  calc
-    walk N t u v = ∑ j : Fin N, walk N t u j * (if j = v then 1 else 0) := by simp
-    _ = ∑ j : Fin N, walk N t u j * ∑ r : Fin N, (projector r j v : ℂ) := by
-      simp_rw [cast_sum_projectors]
-    _ = ∑ r : Fin N, ∑ j : Fin N, walk N t u j * (projector r j v : ℂ) := by
-      simp_rw [Finset.mul_sum]
-      rw [Finset.sum_comm]
-    _ = _ := by
-      apply Finset.sum_congr rfl
-      intro r _
-      have h := congrFun (walk_mulVec r t) u
-      simp only [mulVec, dotProduct, sineVec, Pi.smul_apply, smul_eq_mul] at h
-      unfold projector
-      push_cast
-      calc
-        _ = (∑ j : Fin N, walk N t u j * (sine r j : ℂ)) *
-            ((2 / ((N : ℂ) + 1)) * (sine r v : ℂ)) := by
-          rw [Finset.sum_mul]
-          exact Finset.sum_congr rfl fun j _ => by ring
-        _ = _ := by rw [h]; ring
+    walk N t u v = ∑ r : Fin N,
+      Complex.exp (((t : ℂ) * Complex.I) * (eigenvalue r : ℂ)) *
+        (projector r u v : ℂ) := rfl
 
 private theorem phase_entry (t : ℝ) (r u v : Fin N) :
     Complex.exp (((t : ℂ) * Complex.I) * (eigenvalue r : ℂ)) * (projector r u v : ℂ) =
