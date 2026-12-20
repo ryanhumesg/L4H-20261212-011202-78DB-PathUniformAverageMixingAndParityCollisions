@@ -44,6 +44,8 @@ theorem wishpool_solution : wishpool_target_prop := by
         ∀ j k : Fin (q - 1),
           (∫ t, FrozenPath.mixingEntry t j k ∂μ) = 1 / ((q - 1 : ℕ) : ℝ)) := by
     simp only [A60.BorelLaw, isProbabilityMeasure_iff, FrozenPath.mixingMatrix_eq q (by omega)]
-  exact hμ.symm.trans <|
-    (A60.borel_iff_noCollision (by omega : 2 ≤ q - 1)).trans
-      (FrozenPath.parity_iff q (by omega))
+  have hn : 2 ≤ q - 1 := by omega
+  have hUniform : A60.BorelLaw (q-1) ↔ A60.NoCollision (q-1) :=
+    ⟨A60.BorelLaw.noCollision, fun hc =>
+      (A60.uniform_of_arithmetic A60.arithmetic (hc.admissible hn)).borel⟩
+  exact hμ.symm.trans (hUniform.trans (FrozenPath.parity_iff q (by omega)))
